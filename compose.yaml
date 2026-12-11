@@ -1,0 +1,10 @@
+services:
+  planner:
+    build: .
+    ports:
+      - "127.0.0.1:${PLANNER_PORT:-8090}:8080"
+    volumes:
+      - planning:/app/data
+    restart: unless-stopped
+volumes:
+  planning:

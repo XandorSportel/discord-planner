@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teamplanning</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#19233e;font:15px/1.5 system-ui}main{max-width:1060px;margin:auto;padding:36px 5%}
+header,.row,section h2,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-1px}h2{font-size:18px}small,p{color:#64718a}small a{color:#4249b9;text-underline-offset:2px}small{display:block;font-weight:500;margin-bottom:3px}
+.grow{flex:1;min-width:150px;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #dce1ec;background:white;border-radius:9px;padding:9px 13px}
+button{cursor:pointer;font-weight:600;font-size:14px}button:hover{border-color:#6371dc;background:#eff1ff}
+.primary,.primary:hover{color:white;background:#5155d9;border-color:transparent}.primary:hover{background:#4143bb}
+section,dialog{background:white;border:1px solid #e0e5ef;border-radius:16px;box-shadow:0 3px 8px #25326a05}
+section{margin:18px 0;overflow:hidden}section h2,.row{padding:15px 20px}.row{border-top:1px solid #edf0f6}
+.avatar{display:grid;place-items:center;background:#e8eaff;color:#494ab2;width:35px;height:35px;border-radius:12px}
+.plain{border:0;background:transparent;color:#626e86;padding:6px}.name{font-size:18px;color:inherit;text-align:left}
+.tag{font-size:13px;font-weight:600;padding:5px 10px;border-radius:8px;background:var(--bg);color:var(--fg)}
+.platforms{display:flex;gap:4px}.platforms button{font-size:12px;padding:6px;color:#778198;border-style:dashed}
+.platforms .on{background:#e8edff;color:#3544a5;border:1px solid #b6c3fa}
+dialog{width:min(490px,94%);padding:24px;color:inherit}dialog::backdrop{background:#10193966}
+label{display:block;margin:14px 0;font-weight:600}input,select,textarea{display:block;width:100%;margin-top:5px;font-weight:400}
+footer{justify-content:flex-end;margin-top:20px}.danger{color:#b42640;margin-right:auto}
+textarea{height:45vh;font:14px/1.5 monospace}#hint{margin:24px 0 8px;font-size:14px}
+@media(max-width:750px){main{padding:20px 12px}.row .grow,header .grow{flex-basis:100%}.row{gap:8px}.row,section h2{padding:13px}.platforms{order:3}section h2{gap:5px}}
+</style>
+<main><header><div class="grow"><h1>Teamplanning</h1><p id="count"></p></div>
+<button onclick="person()">+ Persoon</button><button class="primary" onclick="preview()">Discord-export</button></header>
+<p id="hint">Gekleurde platformen moeten nog getest worden. Klik op een platform om het aan of uit te zetten.</p>
+<div id="list">Planning laden…</div></main>
+<dialog id="modal"><form id="form"></form></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const states=['Reviewen','Review verwerken','Testen','Mergen','Conflicten','Afgerond']
+const dots=['🔵','🟠','🟡','🟢','🔴','🟣']
+const colors=['deedff 205ab0','ffebd8 9e4709','fff3bb 795900','d9f6e8 136843','ffe3e6 a82237','ede4ff 6940a8']
+const platforms=['Windows','Linux','Android']
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const gitlab='https://gitlab.windesheim.nl/org.hbo-ict/se/oosdd/v26/groepen/oosdda2/v-ictoosdd_volleypool_project_studentversie/-/'
+function references(ref,discord=false){
+ const text=discord?ref:esc(ref)
+ return text.replace(/([#!])(\d+)\b/g,(label,marker,id)=>{
+  const url=gitlab+(marker==='#'?'work_items/':'merge_requests/')+id
+  return discord?'['+label+'](<'+url+'>)':'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+'</a>'
+ })
+}
+let board,busy=false
+function render(){
+ let total=0,tests=0
+ $('list').innerHTML=board.people.map(([name,tasks],i)=>{
+ total+=tasks.length
+ return `<section><h2><span class="avatar">${esc(name[0].toUpperCase())}</span><button class="plain name grow" title="Naam wijzigen" onclick="person(${i})">${esc(name)}</button><button onclick="edit(${i})">+ Taak</button></h2>`+
+ (tasks.map(([ref,title,s,m,note],j)=>{
+ const [bg,fg]=colors[s].split(' ')
+ return `<div class="row"><div class="grow"><small>${references(ref)}</small><b>${esc(title)}</b>${note?'<p>'+esc(note)+'</p>':''}</div>
+ <button class="tag" style="--bg:#${bg};--fg:#${fg}" onclick="edit(${i},${j})">${states[s]}</button>
+ <div class="platforms">${platforms.map((p,k)=>{
+ const on=!!(m&1<<k);if(on)tests++
+ return `<button aria-pressed="${on}" class="${on?'on':''}" onclick="save(a=>a[${i}][1][${j}][3]^=${1<<k})">${p}</button>`
+ }).join('')}</div><button class="plain" onclick="edit(${i},${j})">Bewerk</button></div>`
+ }).join('')||'<p class="row">Nog geen taken</p>')+'</section>'
+ }).join('')||'Voeg een persoon toe om te beginnen.'
+ $('count').textContent=board.people.length+' teamleden · '+total+' taken · '+tests+' openstaande platformtests'
+}
+async function save(change){
+ if(busy)return
+ busy=true
+ try{
+ const next=structuredClone(board)
+ change(next.people)
+ const r=await fetch('/board',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)})
+ if(!r.ok)throw Error(r.status===409?'Iemand heeft de planning gewijzigd. Vernieuw de pagina en probeer opnieuw.':'Opslaan mislukt.')
+ board=await r.json();$('modal').close();render()
+ }catch(e){alert(e.message)}finally{busy=false}
+}
+function show(html,submit,remove){
+ $('form').innerHTML=html+`<footer>${remove?'<button type="button" class="danger" id="remove">Verwijder</button>':''}<button type="button" onclick="$('modal').close()">Sluiten</button><button class="primary">${submit?'Opslaan':'Kopiëren'}</button></footer>`
+ if(remove)$('remove').onclick=()=>{if(confirm('Definitief verwijderen?'))save(remove)}
+ $('form').onsubmit=e=>{e.preventDefault();submit?submit():copyText()}
+ $('modal').showModal()
+}
+function person(i){
+ const current=board.people[i]
+ show(`<h2>${current?'Persoon bewerken':'Persoon toevoegen'}</h2><label>Naam<input id="who" required pattern=".*\\S.*" maxlength="50" value="${esc(current?.[0]||'')}"></label>`+(current?.[1].length?'<p>Verplaats of verwijder eerst alle taken om deze persoon te verwijderen.</p>':''),
+ ()=>save(a=>{const name=$('who').value.trim();if(current)a[i][0]=name;else a.push([name,[]])}),
+ current&&!current[1].length?a=>a.splice(i,1):null)
+}
+function splitRef(ref){
+ const fields={issue:'',us:'',mr:''}
+ const extra=ref.replace(/(?:MR\s*)?!\s*(\d+)|#\s*(\d+)|\bUS[- ]*(\d+)/gi,(match,mr,issue,us)=>{
+  const key=mr?'mr':issue?'issue':'us'
+  if(fields[key])return match
+  fields[key]=mr||issue||us
+  return ''
+ }).replace(/^[\s·,|/]+|[\s·,|/]+$/g,'').trim()
+ return {...fields,extra}
+}
+function joinRef({issue,us,mr,extra}){
+ return [issue&&'#'+issue,us&&'US-'+us,mr&&'!'+mr,extra].filter(Boolean).join(' · ')
+}
+function edit(i,j){
+ const old=board.people[i][1][j]
+ const [ref,title,s,m,note='']=old||['','',0,0]
+ const fields=splitRef(ref)
+ show(`<h2>${old?'Taak bewerken':'Nieuwe taak'}</h2>
+ <label>Persoon<select id="owner">${board.people.map(([name],k)=>`<option value="${k}" ${k===i?'selected':''}>${esc(name)}</option>`).join('')}</select></label>
+ <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+ <label>Issue #<input id="issue" inputmode="numeric" pattern="[0-9]*" maxlength="15" placeholder="112" value="${fields.issue}"></label>
+ <label>US-<input id="us" inputmode="numeric" pattern="[0-9]*" maxlength="15" placeholder="65" value="${fields.us}"></label>
+ <label>MR !<input id="mr" inputmode="numeric" pattern="[0-9]*" maxlength="15" placeholder="138" value="${fields.mr}"></label>
+ </div>
+ ${fields.extra?'<label>Overige tekst<input id="extra" maxlength="100" value="'+esc(fields.extra)+'"></label>':''}
+ <label>Titel<input id="title" required pattern=".*\\S.*" maxlength="160" value="${esc(title)}"></label>
+ <label>Actie en kleur<select id="status">${states.map((v,k)=>`<option value="${k}" ${k===s?'selected':''}>${dots[k]} ${v}</option>`).join('')}</select></label>
+ <label>Eigen actietekst (optioneel)<input id="note" maxlength="120" value="${esc(note)}"></label>
+ <label>Nog testen op</label><div class="platforms">${platforms.map((p,k)=>`<button type="button" id="p${k}" class="${m&1<<k?'on':''}" onclick="this.classList.toggle('on')">${p}</button>`).join('')}</div>`,
+ ()=>{
+ const reference=joinRef({issue:$('issue').value,us:$('us').value,mr:$('mr').value,extra:$('extra')?.value.trim()})
+ if(reference.length>100)return alert('Kort de overige tekst in. De verwijzing mag maximaal 100 tekens bevatten.')
+ save(a=>{
+ const target=+$('owner').value
+ const task=[reference,$('title').value.trim(),+$('status').value,platforms.reduce((v,_,k)=>v+($('p'+k).classList.contains('on')?1<<k:0),0),$('note').value.trim()]
+ if(old&&target===i)a[i][1][j]=task
+ else{if(old)a[i][1].splice(j,1);a[target][1].push(task)}
+ })},old?a=>a[i][1].splice(j,1):null)
+ $('status').onchange=()=>{$('note').value=''}
+}
+function preview(){
+ const lines=['# Planning']
+ for(const [name,tasks] of board.people){
+ lines.push('## '+name)
+ if(!tasks.length)lines.push('-# Nog geen taken')
+ for(const [ref,title,s,m,note] of tasks){
+ const tests=platforms.filter((_,k)=>m&1<<k).join(', ')
+ lines.push((ref?'**'+references(ref,true)+'** — ':'')+title+'\n└ '+dots[s]+' '+(note||states[s])+(tests?(s===2?'':' · 🟡 Testen')+' ('+tests+')':''))
+ }}
+ const chunks=['']
+ let heading='',newPerson=false
+ for(let line of lines){
+  if(line.startsWith('## ')){heading=line;newPerson=true;continue}
+  // Keep the person's name with their tasks, including across messages.
+  const prefix=newPerson?heading+'\n':''
+  if(chunks.at(-1).length+prefix.length+line.length+1>2000){
+   chunks.push(heading+'\n')
+  }else if(chunks.at(-1))chunks[chunks.length-1]+='\n'+prefix
+  newPerson=false
+  chunks[chunks.length-1]+=line
+ }
+ let n=0
+ show('<h2>Discord-export</h2><textarea readonly id="out"></textarea><p id="feedback"></p><div id="parts"></div>')
+ function select(k){n=k;$('out').value=chunks[n];$('feedback').textContent='Bericht '+(n+1)+' van '+chunks.length+' · '+chunks[n].length+' tekens'}
+ select(0)
+ if(chunks.length>1)chunks.forEach((_,k)=>{const b=document.createElement('button');b.type='button';b.textContent=k+1;b.onclick=()=>select(k);$('parts').append(b)})
+}
+async function copyText(){
+ const field=$('out');field.select()
+ try{await navigator.clipboard.writeText(field.value);$('feedback').textContent='Gekopieerd!'}
+ catch{$('feedback').textContent=document.execCommand('copy')?'Gekopieerd!':'Gebruik Ctrl+C om te kopiëren.'}
+}
+fetch('/board').then(r=>r.json()).then(data=>{board=data;render()}).catch(()=>$('list').textContent='Laden mislukt. Vernieuw de pagina.')
+</script></html>
