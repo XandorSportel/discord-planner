@@ -1,0 +1,47 @@
+<script>
+const systemTheme=matchMedia('(prefers-color-scheme: dark)')
+let preference='system'
+try{preference=localStorage.getItem('theme')||'system'}catch{}
+function applyTheme(){
+ const dark=preference==='system'?systemTheme.matches:preference==='dark'
+ document.documentElement.dataset.theme=dark?'dark':'light'
+}
+applyTheme()
+systemTheme.addEventListener('change',applyTheme)
+document.addEventListener('DOMContentLoaded',()=>{
+ const picker=document.getElementById('theme')
+ picker.value=preference
+ picker.onchange=()=>{
+  preference=picker.value
+  applyTheme()
+  try{localStorage.setItem('theme',preference)}catch{}
+ }
+ window.addEventListener('storage',event=>{
+  if(event.key==='theme'){
+   preference=event.newValue||'system'
+   picker.value=preference
+   applyTheme()
+  }
+ })
+})
+</script>
+<style>
+#theme{display:inline-block;width:auto;margin:0;padding:9px 10px;border:1px solid #dce1ec;border-radius:9px;background:white;color:inherit;font:600 14px system-ui;cursor:pointer}
+form.login #theme{margin-top:20px}
+:root[data-theme=dark]{color-scheme:dark;--panel:#192238;--line:#35425d;--muted:#b1bed5}
+[data-theme=dark] body{background:#101625;color:#eef2ff}
+[data-theme=dark] :is(section,dialog,.login){background:var(--panel);border-color:#303c55}
+[data-theme=dark] .row{border-color:#2d3951}
+[data-theme=dark] :is(small,p,.plain,.platforms button){color:var(--muted)}
+[data-theme=dark] .name{color:inherit}
+[data-theme=dark] small a{color:#adbaff}
+[data-theme=dark] :is(input,select,button:where(:not(.primary,.plain,.tag,.login button,.on))),[data-theme=dark] #theme{background:#222e46;border-color:#485977}
+[data-theme=dark] :is(.avatar,.platforms button.on){background:#34437a;color:#e3e9ff;border-color:#879eff}
+[data-theme=dark] button:not(.primary,.tag,.login button,.on):enabled:hover{background:#39496b;border-color:#9caaff}
+[data-theme=dark] .tag{background:color-mix(in srgb,var(--fg) 40%,var(--panel));color:var(--bg)}
+[data-theme=dark] .draft{background:#38435b;color:#e2e8fa}
+[data-theme=dark] :is(output,.danger,#conflict){color:#ff99a9}
+[data-theme=dark] dialog::backdrop{background:#050916aa}
+[data-theme=dark] :is(button,fieldset):disabled{opacity:.72}
+[data-theme=dark] :focus-visible{outline:2px solid #afbcff;outline-offset:2px}
+</style>

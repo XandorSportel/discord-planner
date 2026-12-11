@@ -9,10 +9,11 @@ input,button{width:100%;padding:12px;border:1px solid #dce1ec;border-radius:10px
 button{color:white;background:#5155d9;cursor:pointer;margin-top:20px}button:hover{background:#4143bb}
 output{display:block;color:#a82237;font-size:14px}output:not(:empty){margin-top:14px}
 </style>
-<form><h1>Teamplanning</h1><p>Log in om de planning te bekijken en te bewerken.</p>
+<!--theme-->
+<form class="login"><h1>Teamplanning</h1><p>Log in om de planning te bekijken en te bewerken.</p>
 <label for="password">Wachtwoord</label>
 <input id="password" type="password" autocomplete="current-password" required autofocus>
-<button>Inloggen</button><output role="alert"></output></form>
+<button>Inloggen</button><output role="alert"></output><select id="theme" aria-label="Thema" title="Thema"><option value="system">Systeemthema</option><option value="light">Licht</option><option value="dark">Donker</option></select></form>
 <script>
 document.querySelector('form').onsubmit=async event=>{
  event.preventDefault()

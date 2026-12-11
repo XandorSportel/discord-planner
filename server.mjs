@@ -65,13 +65,14 @@ function valid(people){
  typeof draft==='boolean'&&
  string(ref,100)&&string(title,160)&&title.trim()&&[0,1,2,3,4,5].includes(status)&&Number.isInteger(mask)&&mask>=0&&mask<=7&&string(note,120)))
 }
+const theme=fs.readFileSync('theme.html','utf8')
 http.createServer(async(req,res)=>{
  const send=(code,data='')=>{res.writeHead(code,{'Cache-Control':'no-store','Content-Type':typeof data==='string'?'text/html; charset=utf-8':'application/json'});res.end(typeof data==='string'?data:JSON.stringify(data))}
  try{
  res.setHeader('X-Frame-Options','DENY')
  const id=req.headers.cookie?.match(/(?:^|;\s*)planner=([^;]+)/)?.[1]
  const loggedIn=sessions.get(id)>Date.now()
- if(req.url==='/'&&req.method==='GET')return send(200,fs.readFileSync(loggedIn?'index.html':'login.html','utf8'))
+ if(req.url==='/'&&req.method==='GET')return send(200,fs.readFileSync(loggedIn?'index.html':'login.html','utf8').replace('<!--theme-->',theme))
  if(req.method!=='GET'&&(req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']==='cross-site'))return send(403)
  if(req.method==='POST'&&req.url==='/logout'){
   sessions.delete(id)

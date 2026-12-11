@@ -19,6 +19,7 @@ section{margin:18px 0;overflow:hidden}section h2,.row{padding:15px 20px}.row{bor
 dialog{width:min(490px,94%);padding:24px;color:inherit}dialog::backdrop{background:#10193966}
 label{display:block;margin:14px 0;font-weight:600}input,select{display:block;width:100%;margin-top:5px;font-weight:400}
 footer{justify-content:flex-end;margin-top:20px}.danger{color:#b42640;margin-right:auto}
+#conflict{color:#a82237}
 #hint{margin:24px 0 8px;font-size:14px}
 @media(max-width:750px){main{padding:20px 12px}.row .grow,header .grow{flex-basis:100%}.row{gap:8px}.row,section h2{padding:13px}.platforms{order:3}section h2{gap:5px}}
 button:disabled,fieldset:disabled{opacity:.55;cursor:not-allowed}
@@ -26,11 +27,12 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 .draft{background:#e8eaf0;color:#47516a;padding:3px 8px;border-radius:6px;font-size:12px;letter-spacing:.04em;margin-right:6px}
 #draft{display:inline;width:auto;accent-color:#5155d9}
 </style>
+<!--theme-->
 <main><header><div class="grow"><h1>Teamplanning</h1><p id="count"></p><small id="live" role="status">Verbinden…</small></div>
-<button id="add" disabled class="primary" onclick="person()">+ Persoon</button><button onclick="logout()">Uitloggen</button></header>
+<button id="add" disabled class="primary" onclick="person()">+ Persoon</button><select id="theme" aria-label="Thema" title="Thema"><option value="system">Systeemthema</option><option value="light">Licht</option><option value="dark">Donker</option></select><button onclick="logout()">Uitloggen</button></header>
 <p id="hint">Gekleurde platformen moeten nog getest worden. Klik op een platform om het aan of uit te zetten.</p>
 <div id="list">Planning laden…</div></main>
-<dialog id="modal"><p id="conflict" role="alert" style="color:#a82237"></p><form id="form"></form></dialog>
+<dialog id="modal"><p id="conflict" role="alert"></p><form id="form"></form></dialog>
 <script>
 const $=id=>document.getElementById(id)
 const states=['Reviewen','Review verwerken','Testen','Mergen','Conflicten','Afgerond']
