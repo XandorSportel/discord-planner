@@ -35,9 +35,9 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <dialog id="modal"><p id="conflict" role="alert"></p><form id="form"></form></dialog>
 <script>
 const $=id=>document.getElementById(id)
-const states=['Reviewen','Review verwerken','Testen','Mergen','Conflicten','Afgerond']
-const dots=['🔵','🟠','🟡','🟢','🔴','🟣']
-const colors=['deedff 205ab0','ffebd8 9e4709','fff3bb 795900','d9f6e8 136843','ffe3e6 a82237','ede4ff 6940a8']
+const states=['Reviewen','Review verwerken','Testen','Mergen','Conflicten']
+const dots=['🔵','🟠','🟡','🟢','🔴']
+const colors=['deedff 205ab0','ffebd8 9e4709','fff3bb 795900','d9f6e8 136843','ffe3e6 a82237']
 const platforms=['Windows','Linux','Android']
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const gitlab='https://gitlab.windesheim.nl/org.hbo-ict/se/oosdd/v26/groepen/oosdda2/v-ictoosdd_volleypool_project_studentversie/-/'
@@ -84,19 +84,27 @@ async function refresh(){
 }
 function render(){
  let total=0,tests=0
+ const completed=[]
  $('list').innerHTML=board.people.map(([name,tasks],i)=>{
- total+=tasks.length
  return `<section><h2><span class="avatar">${esc(name[0].toUpperCase())}</span><button class="plain name grow" title="Naam wijzigen" onclick="person(${i})">${esc(name)}</button><button onclick="edit(${i})">+ Taak</button></h2>`+
- (tasks.map(([ref,title,s,m,note,draft],j)=>{
+ (tasks.map(([ref,title,s,m,note,draft,,completedBy],j)=>{
+ if(completedBy){
+  completed.push(`<div class="row"><div class="grow"><small>${references(ref)}</small><b>${esc(title)}</b><p>Eigenaar: ${esc(completedBy)}</p></div><button onclick="save(a=>a[${i}][1][${j}][7]=null)">Heropenen</button></div>`)
+  return ''
+ }
+ total++
  const [bg,fg]=colors[s].split(' ')
  return `<div class="row"><div class="grow"><small>${references(ref)}</small>${draft?'<b class="draft">DRAFT</b>':''}<b>${esc(title)}</b>${note?'<p>'+esc(note)+'</p>':''}</div>
  <button ${draft?'disabled':''} class="tag" style="--bg:#${bg};--fg:#${fg}" onclick="edit(${i},${j})">${states[s]}</button>
  <div class="platforms">${platforms.map((p,k)=>{
  const on=!!(m&1<<k);if(on&&!draft)tests++
  return `<button ${draft?'disabled':''} aria-pressed="${on}" class="${on?'on':''}" onclick="save(a=>a[${i}][1][${j}][3]^=${1<<k})">${p}</button>`
- }).join('')}</div><button class="plain" onclick="edit(${i},${j})">Bewerk</button></div>`
+ }).join('')}</div><button class="plain" onclick="edit(${i},${j})">Bewerk</button><button onclick="save(a=>a[${i}][1][${j}][7]=a[${i}][0])">Afronden</button></div>`
  }).join('')||'<p class="row">Nog geen taken</p>')+'</section>'
  }).join('')||'Voeg een persoon toe om te beginnen.'
+ if(completed.length){
+  $('list').insertAdjacentHTML('beforeend',`<section><h2>Afgeronde taken (${completed.length})</h2>${completed.join('')}</section>`)
+ }
  $('count').textContent=board.people.length+' teamleden · '+total+' taken · '+tests+' openstaande platformtests'
 }
 async function save(change){

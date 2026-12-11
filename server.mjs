@@ -38,7 +38,8 @@ let board=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8').replace(/^
  ]}
 // Older boards stored DRAFT in the title and had no stable task IDs.
 const tasksOf=people=>people.flatMap(([,tasks])=>tasks)
-for(const task of tasksOf(board.people)){
+for(const [name,tasks] of board.people)for(const task of tasks){
+ if(task[2]===5){task[2]=0;task[7]=name;board.version=randomUUID()}
  task[4]??=''
  if(task[5]===undefined){
   const title=task[1].replace(/^DRAFT\s*[·:-]\s*/i,'')
@@ -61,9 +62,10 @@ function checkDrafts(people){
 }
 const string=(s,n)=>typeof s==='string' && s.length<=n && !/[\r\n]/.test(s)
 function valid(people){
- return Array.isArray(people)&&people.every(([name,tasks])=>string(name,50)&&name.trim()&&Array.isArray(tasks)&&tasks.every(([ref,title,status,mask,note,draft])=>
+ return Array.isArray(people)&&people.every(([name,tasks])=>string(name,50)&&name.trim()&&Array.isArray(tasks)&&tasks.every(([ref,title,status,mask,note,draft,,completedBy])=>
+ (completedBy==null||string(completedBy,50)&&completedBy.trim())&&
  typeof draft==='boolean'&&
- string(ref,100)&&string(title,160)&&title.trim()&&[0,1,2,3,4,5].includes(status)&&Number.isInteger(mask)&&mask>=0&&mask<=7&&string(note,120)))
+ string(ref,100)&&string(title,160)&&title.trim()&&[0,1,2,3,4].includes(status)&&Number.isInteger(mask)&&mask>=0&&mask<=7&&string(note,120)))
 }
 const theme=fs.readFileSync('theme.html','utf8')
 http.createServer(async(req,res)=>{
