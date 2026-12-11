@@ -13,6 +13,8 @@ section,dialog{background:white;border:1px solid #e0e5ef;border-radius:16px;box-
 section{margin:18px 0;overflow:hidden}section h2,.row{padding:15px 20px}.row{border-top:1px solid #edf0f6}
 .avatar{display:grid;place-items:center;background:#e8eaff;color:#494ab2;width:35px;height:35px;border-radius:12px}
 .plain{border:0;background:transparent;color:#626e86;padding:6px}.name{font-size:18px;color:inherit;text-align:left}
+.icon-button{width:36px;height:36px;display:inline-grid;place-items:center;padding:0}
+.icon-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .tag{font-size:13px;font-weight:600;padding:5px 10px;border-radius:8px;background:var(--bg);color:var(--fg)}
 .platforms{display:flex;gap:4px}.platforms button{font-size:12px;padding:6px;color:#778198;border-style:dashed}
 .platforms .on{background:#e8edff;color:#3544a5;border:1px solid #b6c3fa}
@@ -99,7 +101,7 @@ function render(){
  <div class="platforms">${platforms.map((p,k)=>{
  const on=!!(m&1<<k);if(on&&!draft)tests++
  return `<button ${draft?'disabled':''} aria-pressed="${on}" class="${on?'on':''}" onclick="save(a=>a[${i}][1][${j}][3]^=${1<<k})">${p}</button>`
- }).join('')}</div><button class="plain" onclick="edit(${i},${j})">Bewerk</button><button onclick="save(a=>a[${i}][1][${j}][7]=a[${i}][0])">Afronden</button></div>`
+ }).join('')}</div><button class="icon-button" aria-label="Bewerk" title="Bewerk" onclick="edit(${i},${j})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 11.5-11.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L8 20H4zM14 6l4 4"/></svg></button><button class="icon-button" aria-label="Afronden" title="Afronden" onclick="save(a=>a[${i}][1][${j}][7]=a[${i}][0])"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button></div>`
  }).join('')||'<p class="row">Nog geen taken</p>')+'</section>'
  }).join('')||'Voeg een persoon toe om te beginnen.'
  if(completed.length){
