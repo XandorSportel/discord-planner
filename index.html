@@ -23,7 +23,7 @@ textarea{height:45vh;font:14px/1.5 monospace}#hint{margin:24px 0 8px;font-size:1
 @media(max-width:750px){main{padding:20px 12px}.row .grow,header .grow{flex-basis:100%}.row{gap:8px}.row,section h2{padding:13px}.platforms{order:3}section h2{gap:5px}}
 </style>
 <main><header><div class="grow"><h1>Teamplanning</h1><p id="count"></p></div>
-<button onclick="person()">+ Persoon</button><button class="primary" onclick="preview()">Discord-export</button></header>
+<button onclick="person()">+ Persoon</button><button class="primary" onclick="preview()">Discord-export</button><button onclick="logout()">Uitloggen</button></header>
 <p id="hint">Gekleurde platformen moeten nog getest worden. Klik op een platform om het aan of uit te zetten.</p>
 <div id="list">Planning laden…</div></main>
 <dialog id="modal"><form id="form"></form></dialog>
@@ -67,6 +67,7 @@ async function save(change){
  const next=structuredClone(board)
  change(next.people)
  const r=await fetch('/board',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)})
+ if(r.status===401)return location.reload()
  if(!r.ok)throw Error(r.status===409?'Iemand heeft de planning gewijzigd. Vernieuw de pagina en probeer opnieuw.':'Opslaan mislukt.')
  board=await r.json();$('modal').close();render()
  }catch(e){alert(e.message)}finally{busy=false}
@@ -155,5 +156,12 @@ async function copyText(){
  try{await navigator.clipboard.writeText(field.value);$('feedback').textContent='Gekopieerd!'}
  catch{$('feedback').textContent=document.execCommand('copy')?'Gekopieerd!':'Gebruik Ctrl+C om te kopiëren.'}
 }
-fetch('/board').then(r=>r.json()).then(data=>{board=data;render()}).catch(()=>$('list').textContent='Laden mislukt. Vernieuw de pagina.')
+async function logout(){
+ try{
+  const r=await fetch('/logout',{method:'POST',headers:{'Content-Type':'application/json'}})
+  if(!r.ok)throw Error()
+  location.replace('/')
+ }catch{alert('Uitloggen mislukt. Probeer opnieuw.')}
+}
+fetch('/board').then(r=>r.status===401?location.reload():r.json()).then(data=>{board=data;render()}).catch(()=>$('list').textContent='Laden mislukt. Vernieuw de pagina.')
 </script></html>

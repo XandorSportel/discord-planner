@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inloggen · Teamplanning</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#f4f6fb;color:#19233e;font:16px/1.5 system-ui}
+form{width:min(410px,92%);padding:32px;border:1px solid #e0e5ef;border-radius:20px;background:white;box-shadow:0 12px 40px #25326a0c}
+h1{margin:0;font-size:28px;letter-spacing:-1px}p{color:#64718a;margin:5px 0 24px}label,button{font-weight:600}
+input,button{width:100%;padding:12px;border:1px solid #dce1ec;border-radius:10px;font-size:16px;margin-top:8px}
+button{color:white;background:#5155d9;cursor:pointer;margin-top:20px}button:hover{background:#4143bb}
+output{display:block;color:#a82237;font-size:14px}output:not(:empty){margin-top:14px}
+</style>
+<form><h1>Teamplanning</h1><p>Log in om de planning te bekijken en te bewerken.</p>
+<label for="password">Wachtwoord</label>
+<input id="password" type="password" autocomplete="current-password" required autofocus>
+<button>Inloggen</button><output role="alert"></output></form>
+<script>
+document.querySelector('form').onsubmit=async event=>{
+ event.preventDefault()
+ const message=document.querySelector('output')
+ const field=document.querySelector('input')
+ try{
+  const r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:field.value})})
+  if(r.ok)return location.replace('/')
+  if(r.status===429)message.textContent='Te veel pogingen. Probeer het over een minuut opnieuw.'
+  else if(r.status===401){message.textContent='Onjuist wachtwoord.';field.select()}
+  else throw Error()
+ }catch{message.textContent='Inloggen mislukt. Probeer opnieuw.'}
+}
+</script></html>

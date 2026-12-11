@@ -1,6 +1,9 @@
 services:
   planner:
     build: .
+    environment:
+      PLANNER_PASSWORD: "${PLANNER_PASSWORD:?Stel PLANNER_PASSWORD in via .env}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-true}"
     ports:
       - "127.0.0.1:${PLANNER_PORT:-8090}:8080"
     volumes:
