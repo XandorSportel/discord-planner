@@ -21,6 +21,10 @@ label{display:block;margin:14px 0;font-weight:600}input,select,textarea{display:
 footer{justify-content:flex-end;margin-top:20px}.danger{color:#b42640;margin-right:auto}
 textarea{height:45vh;font:14px/1.5 monospace}#hint{margin:24px 0 8px;font-size:14px}
 @media(max-width:750px){main{padding:20px 12px}.row .grow,header .grow{flex-basis:100%}.row{gap:8px}.row,section h2{padding:13px}.platforms{order:3}section h2{gap:5px}}
+button:disabled,fieldset:disabled{opacity:.55;cursor:not-allowed}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+.draft{background:#e8eaf0;color:#47516a;padding:3px 8px;border-radius:6px;font-size:12px;letter-spacing:.04em;margin-right:6px}
+#draft{display:inline;width:auto;accent-color:#5155d9}
 </style>
 <main><header><div class="grow"><h1>Teamplanning</h1><p id="count"></p></div>
 <button onclick="person()">+ Persoon</button><button class="primary" onclick="preview()">Discord-export</button><button onclick="logout()">Uitloggen</button></header>
@@ -48,13 +52,13 @@ function render(){
  $('list').innerHTML=board.people.map(([name,tasks],i)=>{
  total+=tasks.length
  return `<section><h2><span class="avatar">${esc(name[0].toUpperCase())}</span><button class="plain name grow" title="Naam wijzigen" onclick="person(${i})">${esc(name)}</button><button onclick="edit(${i})">+ Taak</button></h2>`+
- (tasks.map(([ref,title,s,m,note],j)=>{
+ (tasks.map(([ref,title,s,m,note,draft],j)=>{
  const [bg,fg]=colors[s].split(' ')
- return `<div class="row"><div class="grow"><small>${references(ref)}</small><b>${esc(title)}</b>${note?'<p>'+esc(note)+'</p>':''}</div>
- <button class="tag" style="--bg:#${bg};--fg:#${fg}" onclick="edit(${i},${j})">${states[s]}</button>
+ return `<div class="row"><div class="grow"><small>${references(ref)}</small>${draft?'<b class="draft">DRAFT</b>':''}<b>${esc(title)}</b>${note?'<p>'+esc(note)+'</p>':''}</div>
+ <button ${draft?'disabled':''} class="tag" style="--bg:#${bg};--fg:#${fg}" onclick="edit(${i},${j})">${states[s]}</button>
  <div class="platforms">${platforms.map((p,k)=>{
- const on=!!(m&1<<k);if(on)tests++
- return `<button aria-pressed="${on}" class="${on?'on':''}" onclick="save(a=>a[${i}][1][${j}][3]^=${1<<k})">${p}</button>`
+ const on=!!(m&1<<k);if(on&&!draft)tests++
+ return `<button ${draft?'disabled':''} aria-pressed="${on}" class="${on?'on':''}" onclick="save(a=>a[${i}][1][${j}][3]^=${1<<k})">${p}</button>`
  }).join('')}</div><button class="plain" onclick="edit(${i},${j})">Bewerk</button></div>`
  }).join('')||'<p class="row">Nog geen taken</p>')+'</section>'
  }).join('')||'Voeg een persoon toe om te beginnen.'
@@ -99,7 +103,7 @@ function joinRef({issue,us,mr,extra}){
 }
 function edit(i,j){
  const old=board.people[i][1][j]
- const [ref,title,s,m,note='']=old||['','',0,0]
+ const [ref,title,s,m,note='',draft=false,id=null]=old||['','',0,0]
  const fields=splitRef(ref)
  show(`<h2>${old?'Taak bewerken':'Nieuwe taak'}</h2>
  <label>Persoon<select id="owner">${board.people.map(([name],k)=>`<option value="${k}" ${k===i?'selected':''}>${esc(name)}</option>`).join('')}</select></label>
@@ -110,18 +114,26 @@ function edit(i,j){
  </div>
  ${fields.extra?'<label>Overige tekst<input id="extra" maxlength="100" value="'+esc(fields.extra)+'"></label>':''}
  <label>Titel<input id="title" required pattern=".*\\S.*" maxlength="160" value="${esc(title)}"></label>
- <label>Actie en kleur<select id="status">${states.map((v,k)=>`<option value="${k}" ${k===s?'selected':''}>${dots[k]} ${v}</option>`).join('')}</select></label>
+ <label><input id="draft" type="checkbox" ${draft?'checked':''}> DRAFT</label>
+ <p id="locked">Haal de taak van DRAFT en sla op om de actie en platformtests te wijzigen.</p>
+ <fieldset id="actions"><label>Actie en kleur<select id="status">${states.map((v,k)=>`<option value="${k}" ${k===s?'selected':''}>${dots[k]} ${v}</option>`).join('')}</select></label>
  <label>Eigen actietekst (optioneel)<input id="note" maxlength="120" value="${esc(note)}"></label>
- <label>Nog testen op</label><div class="platforms">${platforms.map((p,k)=>`<button type="button" id="p${k}" class="${m&1<<k?'on':''}" onclick="this.classList.toggle('on')">${p}</button>`).join('')}</div>`,
+ <label>Nog testen op</label><div class="platforms">${platforms.map((p,k)=>`<button type="button" id="p${k}" class="${m&1<<k?'on':''}" onclick="this.classList.toggle('on')">${p}</button>`).join('')}</div></fieldset>`,
  ()=>{
  const reference=joinRef({issue:$('issue').value,us:$('us').value,mr:$('mr').value,extra:$('extra')?.value.trim()})
  if(reference.length>100)return alert('Kort de overige tekst in. De verwijzing mag maximaal 100 tekens bevatten.')
  save(a=>{
  const target=+$('owner').value
- const task=[reference,$('title').value.trim(),+$('status').value,platforms.reduce((v,_,k)=>v+($('p'+k).classList.contains('on')?1<<k:0),0),$('note').value.trim()]
+ const task=[reference,$('title').value.trim(),+$('status').value,platforms.reduce((v,_,k)=>v+($('p'+k).classList.contains('on')?1<<k:0),0),draft?note:$('note').value.trim(),$('draft').checked,id]
  if(old&&target===i)a[i][1][j]=task
  else{if(old)a[i][1].splice(j,1);a[target][1].push(task)}
  })},old?a=>a[i][1].splice(j,1):null)
+ function lockActions(){
+  $('actions').disabled=draft||$('draft').checked
+  $('locked').hidden=!$('actions').disabled
+ }
+ $('draft').onchange=lockActions
+ lockActions()
  $('status').onchange=()=>{$('note').value=''}
 }
 function preview(){
@@ -129,7 +141,11 @@ function preview(){
  for(const [name,tasks] of board.people){
  lines.push('## '+name)
  if(!tasks.length)lines.push('-# Nog geen taken')
- for(const [ref,title,s,m,note] of tasks){
+ for(const [ref,title,s,m,note,draft] of tasks){
+ if(draft){
+  lines.push((ref?'**'+references(ref,true)+'** — ':'')+'`DRAFT` '+title)
+  continue
+ }
  const tests=platforms.filter((_,k)=>m&1<<k).join(', ')
  lines.push((ref?'**'+references(ref,true)+'** — ':'')+title+'\n└ '+dots[s]+' '+(note||states[s])+(tests?(s===2?'':' · 🟡 Testen')+' ('+tests+')':''))
  }}

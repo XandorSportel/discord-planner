@@ -24,9 +24,33 @@ let board=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8').replace(/^
  ['Sander',[['#84 · US-40 · !121','Edit own comments',4,0,'Mergeconflicten oplossen + mergen'],['#50 · US-20 · !137','DRAFT · Video search filters and sorting',0,7],['#71 · US-54 · !142','Live chat moderation',1,7],['#91 · US-72 · !143','Stream thumbnail',1,7]]],
  ['Max',[]],['Fedde',[['#48 · US-18 · !132','Search by title',1,7]]]
  ]}
+// Older boards stored DRAFT in the title and had no stable task IDs.
+const tasksOf=people=>people.flatMap(([,tasks])=>tasks)
+for(const task of tasksOf(board.people)){
+ task[4]??=''
+ if(task[5]===undefined){
+  const title=task[1].replace(/^DRAFT\s*[·:-]\s*/i,'')
+  task[5]=!!title && title!==task[1]
+  if(task[5])task[1]=title
+ }
+ if(!task[6]){task[6]=randomUUID();board.version=randomUUID()}
+}
+function checkDrafts(people){
+ const previous=new Map(tasksOf(board.people).map(task=>[task[6],task]))
+ for(const task of tasksOf(people)){
+  const id=task[6]
+  if(id===null){task[6]=randomUUID();continue}
+  const old=previous.get(id)
+  if(!old)return false
+  previous.delete(id)
+  if(old[5] && [2,3,4].some(k=>old[k]!==task[k]))return false
+ }
+ return true
+}
 const string=(s,n)=>typeof s==='string' && s.length<=n && !/[\r\n]/.test(s)
 function valid(people){
- return Array.isArray(people)&&people.every(([name,tasks])=>string(name,50)&&name.trim()&&Array.isArray(tasks)&&tasks.every(([ref,title,status,mask,note=''])=>
+ return Array.isArray(people)&&people.every(([name,tasks])=>string(name,50)&&name.trim()&&Array.isArray(tasks)&&tasks.every(([ref,title,status,mask,note,draft])=>
+ typeof draft==='boolean'&&
  string(ref,100)&&string(title,160)&&title.trim()&&[0,1,2,3,4,5].includes(status)&&Number.isInteger(mask)&&mask>=0&&mask<=7&&string(note,120)))
 }
 http.createServer(async(req,res)=>{
@@ -76,6 +100,7 @@ http.createServer(async(req,res)=>{
  const {version,people}=JSON.parse(body)
  if(version!==board.version)return send(409)
  if(!valid(people))return send(400)
+ if(!checkDrafts(people))return send(422)
  const next={version:randomUUID(),people}
  fs.writeFileSync(file+'.tmp',JSON.stringify(next))
  fs.renameSync(file+'.tmp',file)

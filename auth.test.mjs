@@ -26,7 +26,21 @@ test('login, board access, logout and failed attempts',async t=>{
  const cookie=header.split(';')[0]
  assert.match(await (await request('/','GET',undefined,cookie)).text(),/Uitloggen/)
  const board=await (await request('/board','GET',undefined,cookie)).json()
- assert.equal((await request('/board','PUT',board,cookie)).status,200)
+ const put=data=>request('/board','PUT',data,cookie)
+ const draft=board.people[3][1][1]
+ assert.equal(draft[5],true)
+ assert.equal(draft[1],'Video search filters and sorting')
+ for(const [key,value] of [[2,3],[3,0],[4,'Nieuwe actie']]){
+  const changed=structuredClone(board)
+  changed.people[3][1][1][key]=value
+  assert.equal((await put(changed)).status,422)
+  changed.people[3][1][1][5]=false
+  assert.equal((await put(changed)).status,422)
+ }
+ draft[5]=false
+ const unlocked=await (await put(board)).json()
+ unlocked.people[3][1][1][3]=0
+ assert.equal((await put(unlocked)).status,200)
  assert.equal((await request('/logout','POST',{},cookie)).status,204)
  assert.equal((await request('/board','GET',undefined,cookie)).status,401)
  for(let n=0;n<6;n++)assert.equal((await request('/login','POST',{password:'wrong'})).status,n<5?401:429)
