@@ -6,7 +6,7 @@
 header,.row,section h2,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-1px}h2{font-size:18px}small,p{color:#64718a}small a{color:#4249b9;text-underline-offset:2px}small{display:block;font-weight:500;margin-bottom:3px}
 .grow{flex:1;min-width:150px;overflow-wrap:anywhere}
-button,input,select,textarea{font:inherit;color:inherit;border:1px solid #dce1ec;background:white;border-radius:9px;padding:9px 13px}
+button,input,select{font:inherit;color:inherit;border:1px solid #dce1ec;background:white;border-radius:9px;padding:9px 13px}
 button{cursor:pointer;font-weight:600;font-size:14px}button:hover{border-color:#6371dc;background:#eff1ff}
 .primary,.primary:hover{color:white;background:#5155d9;border-color:transparent}.primary:hover{background:#4143bb}
 section,dialog{background:white;border:1px solid #e0e5ef;border-radius:16px;box-shadow:0 3px 8px #25326a05}
@@ -17,9 +17,9 @@ section{margin:18px 0;overflow:hidden}section h2,.row{padding:15px 20px}.row{bor
 .platforms{display:flex;gap:4px}.platforms button{font-size:12px;padding:6px;color:#778198;border-style:dashed}
 .platforms .on{background:#e8edff;color:#3544a5;border:1px solid #b6c3fa}
 dialog{width:min(490px,94%);padding:24px;color:inherit}dialog::backdrop{background:#10193966}
-label{display:block;margin:14px 0;font-weight:600}input,select,textarea{display:block;width:100%;margin-top:5px;font-weight:400}
+label{display:block;margin:14px 0;font-weight:600}input,select{display:block;width:100%;margin-top:5px;font-weight:400}
 footer{justify-content:flex-end;margin-top:20px}.danger{color:#b42640;margin-right:auto}
-textarea{height:45vh;font:14px/1.5 monospace}#hint{margin:24px 0 8px;font-size:14px}
+#hint{margin:24px 0 8px;font-size:14px}
 @media(max-width:750px){main{padding:20px 12px}.row .grow,header .grow{flex-basis:100%}.row{gap:8px}.row,section h2{padding:13px}.platforms{order:3}section h2{gap:5px}}
 button:disabled,fieldset:disabled{opacity:.55;cursor:not-allowed}
 fieldset{border:0;padding:0;margin:0;min-width:0}
@@ -27,7 +27,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 #draft{display:inline;width:auto;accent-color:#5155d9}
 </style>
 <main><header><div class="grow"><h1>Teamplanning</h1><p id="count"></p></div>
-<button onclick="person()">+ Persoon</button><button class="primary" onclick="preview()">Discord-export</button><button onclick="logout()">Uitloggen</button></header>
+<button class="primary" onclick="person()">+ Persoon</button><button onclick="logout()">Uitloggen</button></header>
 <p id="hint">Gekleurde platformen moeten nog getest worden. Klik op een platform om het aan of uit te zetten.</p>
 <div id="list">Planning laden…</div></main>
 <dialog id="modal"><form id="form"></form></dialog>
@@ -39,11 +39,11 @@ const colors=['deedff 205ab0','ffebd8 9e4709','fff3bb 795900','d9f6e8 136843','f
 const platforms=['Windows','Linux','Android']
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const gitlab='https://gitlab.windesheim.nl/org.hbo-ict/se/oosdd/v26/groepen/oosdda2/v-ictoosdd_volleypool_project_studentversie/-/'
-function references(ref,discord=false){
- const text=discord?ref:esc(ref)
+function references(ref){
+ const text=esc(ref)
  return text.replace(/([#!])(\d+)\b/g,(label,marker,id)=>{
   const url=gitlab+(marker==='#'?'work_items/':'merge_requests/')+id
-  return discord?'['+label+'](<'+url+'>)':'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+'</a>'
+  return '<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+'</a>'
  })
 }
 let board,busy=false
@@ -77,9 +77,9 @@ async function save(change){
  }catch(e){alert(e.message)}finally{busy=false}
 }
 function show(html,submit,remove){
- $('form').innerHTML=html+`<footer>${remove?'<button type="button" class="danger" id="remove">Verwijder</button>':''}<button type="button" onclick="$('modal').close()">Sluiten</button><button class="primary">${submit?'Opslaan':'Kopiëren'}</button></footer>`
+ $('form').innerHTML=html+`<footer>${remove?'<button type="button" class="danger" id="remove">Verwijder</button>':''}<button type="button" onclick="$('modal').close()">Sluiten</button><button class="primary">Opslaan</button></footer>`
  if(remove)$('remove').onclick=()=>{if(confirm('Definitief verwijderen?'))save(remove)}
- $('form').onsubmit=e=>{e.preventDefault();submit?submit():copyText()}
+ $('form').onsubmit=e=>{e.preventDefault();submit()}
  $('modal').showModal()
 }
 function person(i){
@@ -135,42 +135,6 @@ function edit(i,j){
  $('draft').onchange=lockActions
  lockActions()
  $('status').onchange=()=>{$('note').value=''}
-}
-function preview(){
- const lines=['# Planning']
- for(const [name,tasks] of board.people){
- lines.push('## '+name)
- if(!tasks.length)lines.push('-# Nog geen taken')
- for(const [ref,title,s,m,note,draft] of tasks){
- if(draft){
-  lines.push((ref?'**'+references(ref,true)+'** — ':'')+'`DRAFT` '+title)
-  continue
- }
- const tests=platforms.filter((_,k)=>m&1<<k).join(', ')
- lines.push((ref?'**'+references(ref,true)+'** — ':'')+title+'\n└ '+dots[s]+' '+(note||states[s])+(tests?(s===2?'':' · 🟡 Testen')+' ('+tests+')':''))
- }}
- const chunks=['']
- let heading='',newPerson=false
- for(let line of lines){
-  if(line.startsWith('## ')){heading=line;newPerson=true;continue}
-  // Keep the person's name with their tasks, including across messages.
-  const prefix=newPerson?heading+'\n':''
-  if(chunks.at(-1).length+prefix.length+line.length+1>2000){
-   chunks.push(heading+'\n')
-  }else if(chunks.at(-1))chunks[chunks.length-1]+='\n'+prefix
-  newPerson=false
-  chunks[chunks.length-1]+=line
- }
- let n=0
- show('<h2>Discord-export</h2><textarea readonly id="out"></textarea><p id="feedback"></p><div id="parts"></div>')
- function select(k){n=k;$('out').value=chunks[n];$('feedback').textContent='Bericht '+(n+1)+' van '+chunks.length+' · '+chunks[n].length+' tekens'}
- select(0)
- if(chunks.length>1)chunks.forEach((_,k)=>{const b=document.createElement('button');b.type='button';b.textContent=k+1;b.onclick=()=>select(k);$('parts').append(b)})
-}
-async function copyText(){
- const field=$('out');field.select()
- try{await navigator.clipboard.writeText(field.value);$('feedback').textContent='Gekopieerd!'}
- catch{$('feedback').textContent=document.execCommand('copy')?'Gekopieerd!':'Gebruik Ctrl+C om te kopiëren.'}
 }
 async function logout(){
  try{
