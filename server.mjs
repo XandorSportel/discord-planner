@@ -5,6 +5,18 @@ if(!process.env.PLANNER_PASSWORD?.trim())throw Error('Stel PLANNER_PASSWORD in v
 const digest=value=>createHash('sha256').update(value).digest()
 const password=digest(process.env.PLANNER_PASSWORD)
 const sessions=new Map()
+const streams=new Map()
+function notify(heartbeat=false){
+ for(const [res,id] of streams){
+  if(!(sessions.get(id)>Date.now())){
+   streams.delete(res)
+   res.end('event: expired\ndata: logout\n\n')
+  }else if(!heartbeat||!res.writableNeedDrain){
+   res.write(heartbeat?': ping\n\n':'data: '+board.version+'\n\n')
+  }
+ }
+}
+setInterval(()=>notify(true),15000).unref()
 const failures=new Map()
 const lifetime=12*60*60
 const cookie='; Path=/; HttpOnly; SameSite=Lax'+(process.env.COOKIE_SECURE==='false'?'':'; Secure')
@@ -63,6 +75,7 @@ http.createServer(async(req,res)=>{
  if(req.method!=='GET'&&(req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']==='cross-site'))return send(403)
  if(req.method==='POST'&&req.url==='/logout'){
   sessions.delete(id)
+  notify(true)
   res.setHeader('Set-Cookie','planner=; Max-Age=0'+cookie)
   return send(204)
  }
@@ -91,6 +104,13 @@ http.createServer(async(req,res)=>{
   return send(204)
  }
  if(!loggedIn)return send(401)
+ if(req.url==='/events'&&req.method==='GET'){
+  res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform'})
+  streams.set(res,id)
+  res.on('close',()=>streams.delete(res))
+  res.write('data: '+board.version+'\n\n')
+  return
+ }
  if(req.url!=='/board')return send(404)
  if(req.method==='GET')return send(200,board)
  if(req.method!=='PUT')return send(403)
@@ -106,5 +126,6 @@ http.createServer(async(req,res)=>{
  fs.renameSync(file+'.tmp',file)
  board=next
  send(200,board)
+ notify()
  }catch(e){console.error(e);send(500)}
 }).listen(Number(process.env.PORT||8080),process.env.HOST||'127.0.0.1')

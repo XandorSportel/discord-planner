@@ -26,11 +26,11 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 .draft{background:#e8eaf0;color:#47516a;padding:3px 8px;border-radius:6px;font-size:12px;letter-spacing:.04em;margin-right:6px}
 #draft{display:inline;width:auto;accent-color:#5155d9}
 </style>
-<main><header><div class="grow"><h1>Teamplanning</h1><p id="count"></p></div>
-<button class="primary" onclick="person()">+ Persoon</button><button onclick="logout()">Uitloggen</button></header>
+<main><header><div class="grow"><h1>Teamplanning</h1><p id="count"></p><small id="live" role="status">Verbinden…</small></div>
+<button id="add" disabled class="primary" onclick="person()">+ Persoon</button><button onclick="logout()">Uitloggen</button></header>
 <p id="hint">Gekleurde platformen moeten nog getest worden. Klik op een platform om het aan of uit te zetten.</p>
 <div id="list">Planning laden…</div></main>
-<dialog id="modal"><form id="form"></form></dialog>
+<dialog id="modal"><p id="conflict" role="alert" style="color:#a82237"></p><form id="form"></form></dialog>
 <script>
 const $=id=>document.getElementById(id)
 const states=['Reviewen','Review verwerken','Testen','Mergen','Conflicten','Afgerond']
@@ -46,7 +46,40 @@ function references(ref){
   return '<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+'</a>'
  })
 }
-let board,busy=false
+let board,busy=false,refreshing=false,pending=false,formSnapshot
+function checkForm(){
+ if(!$('modal').open)return true
+ const conflict=formSnapshot()!==original
+ $('conflict').textContent=conflict?'Deze gegevens zijn intussen gewijzigd. Kopieer je invoer en open het formulier opnieuw.':''
+ for(const button of $('form').querySelectorAll('footer .primary,#remove'))button.disabled=conflict
+ return !conflict
+}
+let original
+async function refresh(){
+ if(busy||refreshing){pending=true;return}
+ refreshing=true
+ const before=board
+ try{
+  const r=await fetch('/board')
+  if(r.status===401)return location.reload()
+  if(!r.ok)throw Error()
+  const data=await r.json()
+  if(before!==board||busy){pending=true;return}
+  if(data.version!==board?.version){
+   board=data
+   render()
+   checkForm()
+   $('add').disabled=false
+  }
+  if(events.readyState===EventSource.OPEN)$('live').textContent='● Live'
+ }catch{
+  $('live').textContent='Planning ophalen mislukt. Opnieuw proberen…'
+  setTimeout(refresh,5000)
+ }finally{
+  refreshing=false
+  if(pending&&!busy){pending=false;refresh()}
+ }
+}
 function render(){
  let total=0,tests=0
  $('list').innerHTML=board.people.map(([name,tasks],i)=>{
@@ -65,18 +98,22 @@ function render(){
  $('count').textContent=board.people.length+' teamleden · '+total+' taken · '+tests+' openstaande platformtests'
 }
 async function save(change){
- if(busy)return
+ if(busy||!checkForm())return
  busy=true
  try{
  const next=structuredClone(board)
  change(next.people)
  const r=await fetch('/board',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)})
  if(r.status===401)return location.reload()
- if(!r.ok)throw Error(r.status===409?'Iemand heeft de planning gewijzigd. Vernieuw de pagina en probeer opnieuw.':'Opslaan mislukt.')
+ if(r.status===409){pending=true;throw Error('De planning is gewijzigd. Controleer de nieuwe gegevens en probeer opnieuw.')}
+ if(!r.ok)throw Error('Opslaan mislukt.')
  board=await r.json();$('modal').close();render()
- }catch(e){alert(e.message)}finally{busy=false}
+ }catch(e){alert(e.message)}finally{busy=false;if(pending){pending=false;refresh()}}
 }
-function show(html,submit,remove){
+function show(html,submit,remove,snapshot){
+ formSnapshot=snapshot
+ original=snapshot()
+ $('conflict').textContent=''
  $('form').innerHTML=html+`<footer>${remove?'<button type="button" class="danger" id="remove">Verwijder</button>':''}<button type="button" onclick="$('modal').close()">Sluiten</button><button class="primary">Opslaan</button></footer>`
  if(remove)$('remove').onclick=()=>{if(confirm('Definitief verwijderen?'))save(remove)}
  $('form').onsubmit=e=>{e.preventDefault();submit()}
@@ -86,7 +123,7 @@ function person(i){
  const current=board.people[i]
  show(`<h2>${current?'Persoon bewerken':'Persoon toevoegen'}</h2><label>Naam<input id="who" required pattern=".*\\S.*" maxlength="50" value="${esc(current?.[0]||'')}"></label>`+(current?.[1].length?'<p>Verplaats of verwijder eerst alle taken om deze persoon te verwijderen.</p>':''),
  ()=>save(a=>{const name=$('who').value.trim();if(current)a[i][0]=name;else a.push([name,[]])}),
- current&&!current[1].length?a=>a.splice(i,1):null)
+ current&&!current[1].length?a=>a.splice(i,1):null,()=>JSON.stringify(board.people[i]))
 }
 function splitRef(ref){
  const fields={issue:'',us:'',mr:''}
@@ -127,7 +164,8 @@ function edit(i,j){
  const task=[reference,$('title').value.trim(),+$('status').value,platforms.reduce((v,_,k)=>v+($('p'+k).classList.contains('on')?1<<k:0),0),draft?note:$('note').value.trim(),$('draft').checked,id]
  if(old&&target===i)a[i][1][j]=task
  else{if(old)a[i][1].splice(j,1);a[target][1].push(task)}
- })},old?a=>a[i][1].splice(j,1):null)
+ })},old?a=>a[i][1].splice(j,1):null,
+ ()=>JSON.stringify([board.people.map(([name])=>name),board.people[i]?.[1][j]]))
  function lockActions(){
   $('actions').disabled=draft||$('draft').checked
   $('locked').hidden=!$('actions').disabled
@@ -143,5 +181,23 @@ async function logout(){
   location.replace('/')
  }catch{alert('Uitloggen mislukt. Probeer opnieuw.')}
 }
-fetch('/board').then(r=>r.status===401?location.reload():r.json()).then(data=>{board=data;render()}).catch(()=>$('list').textContent='Laden mislukt. Vernieuw de pagina.')
+let events
+function connect(){
+ events=new EventSource('/events')
+events.onmessage=e=>{
+ if(e.data!==board?.version)refresh()
+ else $('live').textContent='● Live'
+}
+events.addEventListener('expired',()=>{events.close();location.reload()})
+events.onerror=()=>{
+ $('live').textContent='Verbinding verbroken. Opnieuw verbinden…'
+ if(events.readyState===EventSource.CLOSED){
+  events.close()
+  setTimeout(connect,3000)
+ }
+ refresh()
+}
+}
+connect()
+refresh()
 </script></html>
