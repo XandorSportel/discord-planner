@@ -103,13 +103,21 @@ function render(){
  <div class="platforms">${platforms.map((p,k)=>{
  const on=!!(m&1<<k);if(on&&!draft)tests++
  return `<button ${draft?'disabled':''} aria-pressed="${on}" class="${on?'on':''}" onclick="save(a=>a[${i}][1][${j}][3]^=${1<<k})">${p}</button>`
- }).join('')}</div><button class="icon-button" aria-label="Bewerk" title="Bewerk" onclick="edit(${i},${j})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 11.5-11.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L8 20H4zM14 6l4 4"/></svg></button><button class="icon-button" aria-label="Afronden" title="Afronden" onclick="save(a=>a[${i}][1][${j}][7]=a[${i}][0])"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button></div>`
+ }).join('')}</div><button class="icon-button" aria-label="Bewerk" title="Bewerk" onclick="edit(${i},${j})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 11.5-11.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L8 20H4zM14 6l4 4"/></svg></button><button class="icon-button" aria-label="Afronden" title="Afronden" onclick="completeTask(${i},${j})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button></div>`
  }).join('')||'<p class="row">Nog geen taken</p>')+'</section>'
  }).join('')||'Voeg een persoon toe om te beginnen.'
  if(completed.length){
   $('list').insertAdjacentHTML('beforeend',`<section><details id="completed" ${completedOpen?'open':''}><summary>Afgeronde taken (${completed.length})</summary>${completed.join('')}</details></section>`)
  }
  $('count').textContent=board.people.length+' teamleden · '+total+' taken · '+tests+' openstaande platformtests'
+}
+function completeTask(i,j){
+ return save(people=>{
+  const [owner,tasks]=people[i]
+  const task=tasks[j]
+  task[2]=states.indexOf('Mergen')
+  task[7]=owner
+ })
 }
 async function save(change){
  if(busy||!checkForm())return
