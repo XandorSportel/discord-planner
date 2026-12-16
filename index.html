@@ -10,7 +10,8 @@ button,input,select{font:inherit;color:inherit;border:1px solid #dce1ec;backgrou
 button{cursor:pointer;font-weight:600;font-size:14px}button:hover{border-color:#6371dc;background:#eff1ff}
 .primary,.primary:hover{color:white;background:#5155d9;border-color:transparent}.primary:hover{background:#4143bb}
 section,dialog{background:white;border:1px solid #e0e5ef;border-radius:16px;box-shadow:0 3px 8px #25326a05}
-section{margin:18px 0;overflow:hidden}section h2,.row{padding:15px 20px}.row{border-top:1px solid #edf0f6}
+section{margin:18px 0;overflow:hidden}section h2,summary,.row{padding:15px 20px}.row{border-top:1px solid #edf0f6}
+summary{cursor:pointer;font-size:18px;font-weight:700}
 .avatar{display:grid;place-items:center;background:#e8eaff;color:#494ab2;width:35px;height:35px;border-radius:12px}
 .plain{border:0;background:transparent;color:#626e86;padding:6px}.name{font-size:18px;color:inherit;text-align:left}
 .icon-button{width:36px;height:36px;display:inline-grid;place-items:center;padding:0}
@@ -23,7 +24,7 @@ label{display:block;margin:14px 0;font-weight:600}input,select{display:block;wid
 footer{justify-content:flex-end;margin-top:20px}.danger{color:#b42640;margin-right:auto}
 #conflict{color:#a82237}
 #hint{margin:24px 0 8px;font-size:14px}
-@media(max-width:750px){main{padding:20px 12px}.row .grow,header .grow{flex-basis:100%}.row{gap:8px}.row,section h2{padding:13px}.platforms{order:3}section h2{gap:5px}}
+@media(max-width:750px){main{padding:20px 12px}.row .grow,header .grow{flex-basis:100%}.row{gap:8px}.row,section h2,summary{padding:13px}.platforms{order:3}section h2{gap:5px}}
 button:disabled,fieldset:disabled{opacity:.55;cursor:not-allowed}
 fieldset{border:0;padding:0;margin:0;min-width:0}
 .draft{background:#e8eaf0;color:#47516a;padding:3px 8px;border-radius:6px;font-size:12px;letter-spacing:.04em;margin-right:6px}
@@ -87,6 +88,7 @@ async function refresh(){
 function render(){
  let total=0,tests=0
  const completed=[]
+ const completedOpen=$('completed')?.open
  $('list').innerHTML=board.people.map(([name,tasks],i)=>{
  return `<section><h2><span class="avatar">${esc(name[0].toUpperCase())}</span><button class="plain name grow" title="Naam wijzigen" onclick="person(${i})">${esc(name)}</button><button onclick="edit(${i})">+ Taak</button></h2>`+
  (tasks.map(([ref,title,s,m,note,draft,,completedBy],j)=>{
@@ -105,7 +107,7 @@ function render(){
  }).join('')||'<p class="row">Nog geen taken</p>')+'</section>'
  }).join('')||'Voeg een persoon toe om te beginnen.'
  if(completed.length){
-  $('list').insertAdjacentHTML('beforeend',`<section><h2>Afgeronde taken (${completed.length})</h2>${completed.join('')}</section>`)
+  $('list').insertAdjacentHTML('beforeend',`<section><details id="completed" ${completedOpen?'open':''}><summary>Afgeronde taken (${completed.length})</summary>${completed.join('')}</details></section>`)
  }
  $('count').textContent=board.people.length+' teamleden · '+total+' taken · '+tests+' openstaande platformtests'
 }
@@ -152,7 +154,7 @@ function joinRef({issue,us,mr,extra}){
 }
 function edit(i,j){
  const old=board.people[i][1][j]
- const [ref,title,s,m,note='',draft=false,id=null]=old||['','',0,0]
+ const [ref,title,s,m,note='',draft=false,id=null]=old||['','',0,(1<<platforms.length)-1]
  const fields=splitRef(ref)
  show(`<h2>${old?'Taak bewerken':'Nieuwe taak'}</h2>
  <label>Persoon<select id="owner">${board.people.map(([name],k)=>`<option value="${k}" ${k===i?'selected':''}>${esc(name)}</option>`).join('')}</select></label>
